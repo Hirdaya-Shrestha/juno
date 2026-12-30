@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>juno — a wake word you can try in this page</title>
+<meta name="description" content="oyee juno is a 201 KB openWakeWord wake-word model trained on Kaggle and running live in your browser with ONNX Runtime Web. No server, no audio leaves your device.">
+<meta property="og:title" content="juno — a wake word you can try in this page">
+<meta property="og:description" content="A custom wake-word model trained with openWakeWord on Kaggle, running fully client-side in your browser.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b09'/%3E%3Cpath d='M4 16h4l3-9 4 18 3-13 3 8 2-4h5' stroke='%237cff9b' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="atmosphere" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="wordmark" href="#top"><span class="dot" aria-hidden="true"></span>juno</a>
+  <nav aria-label="Main">
+    <a href="#demo">demo</a>
+    <a href="#how">how&nbsp;it&nbsp;works</a>
+    <a href="#model">model</a>
+    <a href="#train">train</a>
+    <a class="gh" href="https://github.com/Hirdaya-Shrestha/juno" rel="noopener">github&nbsp;↗</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <p class="eyebrow">custom wake word · openwakeword · onnx</p>
+    <h1>Say <em>“oyee&nbsp;juno”</em><br>and this page hears it.</h1>
+    <p class="lede">
+      juno is a <strong>201&nbsp;KB</strong> wake-word model trained on a Kaggle GPU with
+      <a href="https://github.com/dscripka/openWakeWord" rel="noopener">openWakeWord</a> and
+      published to this repository as a single ONNX file. The demo below runs the whole
+      inference stack — mel&nbsp;spectrogram → speech&nbsp;embedding → classifier — directly in
+      your browser. No server, no upload, no audio ever leaves your device.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#demo">open the live demo</a>
+      <a class="btn ghost" href="https://github.com/Hirdaya-Shrestha/juno" rel="noopener">view source</a>
+    </div>
+  </section>
+
+  <!-- ============================ LIVE DEMO ============================ -->
+  <section id="demo" class="demo-wrap">
+    <div class="console" id="console">
+      <div class="console-bar">
+        <span class="live" id="liveBadge"><span class="live-dot" aria-hidden="true"></span><span id="liveLabel">standby</span></span>
+        <span class="console-file">models/oyee_juno.onnx</span>
+      </div>
+
+      <div class="console-body">
+
+        <div class="readout">
+          <div class="score">
+            <span class="score-value" id="scoreValue">—.—</span>
+            <span class="score-unit">confidence</span>
+          </div>
+          <div class="meter" role="img" aria-label="Detection confidence meter">
+            <div class="meter-fill" id="meterFill"></div>
+            <div class="meter-threshold" id="meterThreshold" title="threshold"></div>
+          </div>
+          <div class="meter-scale" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></div>
+        </div>
+
+        <canvas id="trace" height="140" aria-label="Score history for the last 15 seconds"></canvas>
+
+        <div class="controls">
+          <button class="btn primary big" id="micBtn" disabled>
+            <span id="micLabel">loading models…</span>
+          </button>
+
+          <label class="threshold">
+            <span>threshold <output id="thresholdValue">0.50</output></span>
+            <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.50">
+          </label>
+
+          <button class="btn ghost" id="resetBtn" title="Clear the model's audio history">reset</button>
+        </div>
+
+        <p class="status" id="status" role="status">Loading ONNX Runtime…</p>
+
+        <div class="log" id="log" aria-live="polite">
+          <p class="log-empty">No detections yet — press start and say <strong>“oyee juno”</strong>.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <aside class="demo-notes">
+      <h3>Before you start</h3>
+      <ul>
+        <li>Allow microphone access — audio is processed locally and never transmitted.</li>
+        <li>Downloads once: the two openWakeWord feature models (~2.3&nbsp;MB) and the ONNX Runtime Web runtime.</li>
+        <li>Say the phrase naturally: <strong>“oyee juno”</strong>, roughly two syllables in, two out.</li>
+        <li>Works best on desktop Chrome, Edge, Firefox or Safari with a reasonably quiet room.</li>
+      </ul>
+    </aside>
+  </section>
+
+  <!-- ============================ HOW IT WORKS ============================ -->
+  <section id="how">
+    <h2 class="section-title">How it works</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-num">01</span>
+        <h3>Train on Kaggle</h3>
+        <p>
+          <code>juno_train.ipynb</code> builds its own Python 3.10 environment on a Kaggle GPU,
+          generates tens of thousands of positive and negative clips with
+          <a href="https://github.com/rhasspy/piper-sample-generator" rel="noopener">Piper</a>,
+          and trains an openWakeWord classifier for <code>oyee juno</code> — with a heavy
+          penalty on false activations.
+        </p>
+      </li>
+      <li>
+        <span class="step-num">02</span>
+        <h3>Publish the ONNX file</h3>
+        <p>
+          The last cell of the notebook pushes the finished <code>.onnx</code> straight to
+          <code>models/</code> through the GitHub API, so every retrain lands in the repository
+          as a normal commit. CI then re-loads and smoke-tests every model file on each push.
+        </p>
+      </li>
+      <li>
+        <span class="step-num">03</span>
+        <h3>Run it anywhere</h3>
+        <p>
+          This page fetches the three ONNX graphs — mel&nbsp;spectrogram, speech&nbsp;embedding and
+          the wake-word classifier — and streams your microphone through them at 12.5&nbsp;Hz
+          using <a href="https://onnxruntime.ai/" rel="noopener">ONNX Runtime Web</a> (WASM).
+          The same file runs on-device in Python, embedded devices, or your own app.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ============================ MODEL CARD ============================ -->
+  <section id="model">
+    <h2 class="section-title">Model card</h2>
+    <dl class="card">
+      <div><dt>Wake phrase</dt><dd><code>oyee juno</code></dd></div>
+      <div><dt>File</dt><dd><a href="https://github.com/Hirdaya-Shrestha/juno/blob/main/models/oyee_juno.onnx"><code>models/oyee_juno.onnx</code></a> · 201&nbsp;KB</dd></div>
+      <div><dt>Input</dt><dd><code>float32 [1, 16, 96]</code> — the last 16 speech-embedding frames (16&nbsp;×&nbsp;80&nbsp;ms hops ≈ 1.3&nbsp;s of context)</dd></div>
+      <div><dt>Output</dt><dd><code>float32 [1, 1]</code> — sigmoid probability, threshold at <code>0.50</code> by default</dd></div>
+      <div><dt>Feature stack</dt><dd><code>melspectrogram.onnx</code> (32 mel bins) → <code>embedding_model.onnx</code> (Google speech embedding, 96-d) → fully-connected classifier</dd></div>
+      <div><dt>Trained with</dt><dd>openWakeWord <code>368c037</code> · 50,000 examples · 50,000 steps · false-activation penalty 1500 · Kaggle GPU (Python 3.10)</dd></div>
+      <div><dt>Runtime</dt><dd>onnxruntime ≥ 1.17 (Python, mobile, edge) or ONNX Runtime Web (browser)</dd></div>
+      <div><dt>License of weights</dt><dd>personal, non-commercial use only — see <a href="#license">license</a></dd></div>
+    </dl>
+  </section>
+
+  <!-- ============================ TRAIN ============================ -->
+  <section id="train">
+    <h2 class="section-title">Retrain it</h2>
+    <div class="split">
+      <div>
+        <p>
+          Everything happens in <a href="https://github.com/Hirdaya-Shrestha/juno/blob/main/juno_train.ipynb"><code>juno_train.ipynb</code></a>,
+          designed to run top-to-bottom on a free Kaggle GPU session. The first cell sets the
+          whole experiment:
+        </p>
+<pre class="code" aria-label="Training settings"><code>target_word             = "oyee juno"
+number_of_examples      = 50000   # positive + negative clips to generate
+number_of_training_steps = 50000
+false_activation_penalty = 1500   # how hard false triggers are punished
+
+# pronunciation for words missing from the CMU dictionary
+word_sounds = {
+    "oyee": "OOW1 IY0",
+    "juno": "JH UW1 N OO0",
+}</code></pre>
+      </div>
+      <ol class="howto">
+        <li>Open the notebook on <a href="https://www.kaggle.com/code" rel="noopener">kaggle.com/code</a> → <em>Add to session</em> → attach a GPU.</li>
+        <li>Create a Kaggle secret named <code>GITHUB_TOKEN</code> with <code>repo</code> scope so the notebook can publish the finished model.</li>
+        <li>Optional but recommended: attach a dataset named <code>juno-training-cache</code> so generated clips survive between sessions.</li>
+        <li>Run all cells. The trained file lands in Kaggle Output <em>and</em> is pushed to <code>models/</code> on GitHub.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============================ USE ============================ -->
+  <section id="use">
+    <h2 class="section-title">Use it in your own code</h2>
+    <div class="split">
+      <div>
+        <p>The model is a plain openWakeWord model, so the usual API works. Feed it 16&nbsp;kHz,
+        16-bit, mono audio in ~80&nbsp;ms chunks:</p>
+<pre class="code" aria-label="Python usage"><code>import numpy as np
+import openwakeword
+from openwakeword.utils import download_models
+
+download_models()  # one-time: mel + embedding feature models
+
+model = openwakeword.Model(
+    wakeword_models=["models/oyee_juno.onnx"],
+    inference_framework="onnx",
+)
+
+# x: int16 mono samples at 16 kHz (multiples of 1280 = 80 ms)
+score = model.predict(x)["oyee_juno"]
+if score &gt;= 0.50:
+    print("wake word detected!")</code></pre>
+      </div>
+      <div>
+        <p>The same three-graph pipeline is what powers the demo above — port it to any
+        runtime that speaks ONNX:</p>
+<pre class="code" aria-label="Pipeline stages"><code>mic (16 kHz int16)
+   │  80 ms chunks
+   ▼
+melspectrogram.onnx   →  32-bin mel, ×/10 + 2
+   │  76-frame window, hop 8
+   ▼
+embedding_model.onnx  →  96-d speech embedding
+   │  rolling 16-frame buffer
+   ▼
+oyee_juno.onnx        →  P("oyee juno")</code></pre>
+        <p class="muted">The browser port of this pipeline lives in
+          <a href="https://github.com/Hirdaya-Shrestha/juno/blob/main/docs/wakeword.js"><code>docs/wakeword.js</code></a>
+          and is verified to produce identical scores to the reference Python implementation.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ LICENSE ============================ -->
+  <section id="license">
+    <h2 class="section-title">License</h2>
+    <p class="license-p">
+      Source code and this website are released under the
+      <a href="https://github.com/Hirdaya-Shrestha/juno/blob/main/LICENSE"><strong>MIT License</strong></a>.
+    </p>
+    <p class="muted">
+      The trained weights are a separate matter: the training data mixes sources with different
+      licenses, so <code>models/*.onnx</code> is offered for <strong>personal, non-commercial use
+      only</strong>. The feature models (<code>melspectrogram.onnx</code>,
+      <code>embedding_model.onnx</code>) come from
+      <a href="https://github.com/dscripka/openWakeWord" rel="noopener">openWakeWord</a>.
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  <span class="wordmark small"><span class="dot" aria-hidden="true"></span>juno</span>
+  <span class="muted">trained on Kaggle · built with openWakeWord · MIT</span>
+  <a class="muted" href="https://github.com/Hirdaya-Shrestha/juno" rel="noopener">github.com/Hirdaya-Shrestha/juno</a>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

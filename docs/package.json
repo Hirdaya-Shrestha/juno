@@ -1,0 +1,6 @@
+{
+  "name": "juno-demo",
+  "private": true,
+  "type": "module",
+  "description": "Static site for the juno wake-word demo (GitHub Pages)."
+}

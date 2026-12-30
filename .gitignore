@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Assembled GitHub Pages output
+site/

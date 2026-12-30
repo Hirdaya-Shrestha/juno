@@ -1,0 +1,14 @@
+{
+  "name": "juno",
+  "private": true,
+  "type": "module",
+  "description": "Wake-word model and browser demo for the phrase 'oyee juno'.",
+  "license": "MIT",
+  "scripts": {
+    "check": "node --check docs/wakeword.js && node --check docs/app.js && node --check tests/smoke.mjs",
+    "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "onnxruntime-node": "1.31.1"
+  }
+}
