@@ -5,7 +5,7 @@
   "description": "Wake-word model and browser demo for the phrase 'oyee juno'.",
   "license": "MIT",
   "scripts": {
-    "check": "node --check docs/wakeword.js && node --check docs/app.js && node --check tests/smoke.mjs",
+    "check": "for f in docs/*.js tests/*.mjs; do node --check \"$f\" || exit 1; done",
     "test": "node tests/smoke.mjs"
   },
   "devDependencies": {

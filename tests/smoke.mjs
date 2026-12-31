@@ -4,12 +4,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ort from 'onnxruntime-node';
 import { createWakeWord } from '../docs/wakeword.js';
+import { fetchFeatureModels } from '../docs/runtime.js';
 
-const FEATURE_MODELS = [
-  'https://media.githubusercontent.com/media/dscripka/openWakeWord/v0.5.1/openwakeword/resources/models/melspectrogram.onnx',
-  'https://media.githubusercontent.com/media/dscripka/openWakeWord/v0.5.1/openwakeword/resources/models/embedding_model.onnx',
-];
-const WAKE_WORD = fileURLToPath(new URL('../models/oyee_juno.onnx', import.meta.url));
+const MODEL_NAMES = ['red', 'blue', 'green', 'oyee_juno'];
 const CHUNK = 1280; // 80 ms
 
 function assert(condition, message) {
@@ -19,10 +16,9 @@ function assert(condition, message) {
   }
 }
 
-async function download(url) {
-  const res = await fetch(url);
-  assert(res.ok, `download failed (${res.status}): ${url}`);
-  return new Uint8Array(await res.arrayBuffer());
+function readModel(name) {
+  const path = fileURLToPath(new URL(`../models/${name}.onnx`, import.meta.url));
+  return new Uint8Array(fs.readFileSync(path));
 }
 
 // Deterministic test signal: quiet noise floor plus amplitude-modulated tone bursts,
@@ -49,10 +45,12 @@ function testAudio(seconds) {
   return out;
 }
 
-const [melspectrogram, embedding] = await Promise.all(FEATURE_MODELS.map(download));
-const wakeWord = new Uint8Array(fs.readFileSync(WAKE_WORD));
-
-const detector = await createWakeWord({ ort, melspectrogram, embedding, wakeWord });
+const features = await fetchFeatureModels();
+const detector = await createWakeWord({
+  ort,
+  ...features,
+  wakeWords: Object.fromEntries(MODEL_NAMES.map((name) => [name, readModel(name)])),
+});
 
 const audio = testAudio(6);
 const scores = [];
@@ -61,15 +59,23 @@ for (let i = 0; i + CHUNK <= audio.length; i += CHUNK) {
 }
 
 assert(scores.length === Math.floor(audio.length / CHUNK), `expected ${Math.floor(audio.length / CHUNK)} scores, got ${scores.length}`);
-assert(
-  scores.every((s) => Number.isFinite(s) && s >= 0 && s <= 1),
-  'scores must be finite probabilities in [0, 1]'
-);
-assert(
-  scores.slice(16).some((s) => s > 0),
-  'expected a non-zero score after the feature buffer warmed up'
-);
+for (const name of MODEL_NAMES) {
+  const values = scores.map((s) => s[name]);
+  assert(
+    values.every((s) => Number.isFinite(s) && s >= 0 && s <= 1),
+    `${name}: scores must be finite probabilities in [0, 1]`
+  );
+  assert(
+    values.slice(16).some((s) => s > 0),
+    `${name}: expected a non-zero score after the feature buffer warmed up`
+  );
+}
 
+const range = (name) => {
+  const values = scores.map((s) => s[name]);
+  return `[${Math.min(...values).toFixed(4)}, ${Math.max(...values).toFixed(4)}]`;
+};
 console.log(
-  `ok: ${scores.length} frames scored, range [${Math.min(...scores).toFixed(4)}, ${Math.max(...scores).toFixed(4)}]`
+  `ok: ${scores.length} frames x ${MODEL_NAMES.length} models — ` +
+    MODEL_NAMES.map((n) => `${n} ${range(n)}`).join(', ')
 );

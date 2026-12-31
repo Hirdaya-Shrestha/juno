@@ -1,24 +1,12 @@
 // UI controller for the juno live demo.
 import { createWakeWord } from './wakeword.js';
-
-const ORT_VERSION = '1.31.1';
-const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
-const TARGET_RATE = 16000;
-
-// Feature models ship with openWakeWord (Apache-2.0) and are served with CORS enabled.
-const FEATURE_MODELS = [
-  ['melspectrogram.onnx', 'https://media.githubusercontent.com/media/dscripka/openWakeWord/v0.5.1/openwakeword/resources/models/melspectrogram.onnx'],
-  ['embedding_model.onnx', 'https://media.githubusercontent.com/media/dscripka/openWakeWord/v0.5.1/openwakeword/resources/models/embedding_model.onnx'],
-];
-// The trained wake word lives in this repo; raw.githubusercontent is the local-dev fallback.
-const WAKE_WORD_SOURCES = [
-  './models/oyee_juno.onnx',
-  'https://raw.githubusercontent.com/Hirdaya-Shrestha/juno/main/models/oyee_juno.onnx',
-];
+import { loadOrt, fetchFeatureModels, fetchWakeWord } from './runtime.js';
+import { createMicCapture, beep } from './mic.js';
 
 const TRACE_SECONDS = 15;
 const WARMUP_MS = 1600; // the classifier needs ~1.3 s of embedding history
 const DETECT_DEBOUNCE_MS = 1500;
+const WAKE_WORD = 'oyee_juno';
 
 const $ = (id) => document.getElementById(id);
 const consoleEl = $('console');
@@ -42,88 +30,32 @@ let startedAt = 0;
 let lastDetect = 0;
 let latestScore = 0;
 let history = []; // {t, s}
-let queue = [];
-let draining = false;
-let audioCtx = null;
-let stream = null;
-let workletNode = null;
+let mic = null;
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.classList.toggle('error', isError);
 }
 
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error(`Could not load ${src}`));
-    document.head.appendChild(s);
-  });
-}
-
-async function fetchBytes(url, label, onProgress) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
-  const total = Number(res.headers.get('content-length')) || 0;
-  if (!res.body) return new Uint8Array(await res.arrayBuffer());
-  const reader = res.body.getReader();
-  const parts = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    received += value.length;
-    if (onProgress && total) onProgress(received / total);
-  }
-  const out = new Uint8Array(received);
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
-}
-
-async function fetchFirstAvailable(urls, label, onProgress) {
-  let lastError;
-  for (const url of urls) {
-    try {
-      return await fetchBytes(url, label, onProgress);
-    } catch (err) {
-      lastError = err;
-    }
-  }
-  throw lastError;
-}
-
 async function boot() {
   try {
     setStatus('Loading ONNX Runtime…');
-    if (!window.ort) await loadScript(`${ORT_CDN}ort.min.js`);
-    window.ort.env.wasm.wasmPaths = ORT_CDN;
-    window.ort.env.wasm.numThreads = 1; // GitHub Pages is not cross-origin isolated
+    await loadOrt();
 
     setStatus('Loading wake-word model…');
-    const wakeWord = await fetchFirstAvailable(WAKE_WORD_SOURCES, 'oyee_juno.onnx', (p) =>
+    const wakeWord = await fetchWakeWord(WAKE_WORD, (p) =>
       setStatus(`Loading wake-word model… ${Math.round(p * 100)}%`)
     );
 
-    const loaded = {};
-    for (const [name, url] of FEATURE_MODELS) {
-      loaded[name] = await fetchBytes(url, name, (p) =>
-        setStatus(`Loading ${name}… ${Math.round(p * 100)}%`)
-      );
-    }
+    const features = await fetchFeatureModels((name, p) =>
+      setStatus(`Loading ${name}… ${Math.round(p * 100)}%`)
+    );
 
     setStatus('Building inference sessions…');
     ww = await createWakeWord({
       ort: window.ort,
-      melspectrogram: loaded['melspectrogram.onnx'],
-      embedding: loaded['embedding_model.onnx'],
-      wakeWord,
+      ...features,
+      wakeWords: { [WAKE_WORD]: wakeWord },
     });
 
     micBtn.disabled = false;
@@ -139,89 +71,21 @@ async function boot() {
 
 /* ------------------------------ microphone ------------------------------ */
 
-const WORKLET_SRC = `
-class JunoCapture extends AudioWorkletProcessor {
-  process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
-    if (channel && channel.length) this.port.postMessage(new Float32Array(channel));
-    return true;
-  }
-}
-registerProcessor('juno-capture', JunoCapture);
-`;
-
-function toInt16(f32) {
-  const out = new Int16Array(f32.length);
-  for (let i = 0; i < f32.length; i++) {
-    const s = Math.max(-1, Math.min(1, f32[i]));
-    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-  }
-  return out;
-}
-
-function resample(f32, fromRate) {
-  if (fromRate === TARGET_RATE) return f32;
-  const ratio = fromRate / TARGET_RATE;
-  const out = new Float32Array(Math.floor(f32.length / ratio));
-  for (let i = 0; i < out.length; i++) {
-    const pos = i * ratio;
-    const lo = Math.floor(pos);
-    const hi = Math.min(lo + 1, f32.length - 1);
-    out[i] = f32[lo] + (f32[hi] - f32[lo]) * (pos - lo);
-  }
-  return out;
-}
-
-function enqueue(samples) {
-  // Keep latency bounded: if inference falls behind, drop the oldest audio.
-  if (queue.length > 6) queue.splice(0, queue.length - 2);
-  queue.push(samples);
-  drain();
-}
-
-async function drain() {
-  if (draining) return;
-  draining = true;
-  while (queue.length && listening) {
-    const f32 = resample(queue.shift(), audioCtx.sampleRate);
-    try {
-      latestScore = await ww.processChunk(toInt16(f32));
-    } catch (err) {
-      console.error(err);
-      setStatus(`Inference error: ${err.message}`, true);
-      break;
-    }
-    history.push({ t: performance.now(), s: latestScore });
-  }
-  draining = false;
-}
-
 async function startListening() {
   setStatus('Requesting microphone…');
-  stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  });
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: TARGET_RATE });
-  await audioCtx.resume();
-  await audioCtx.audioWorklet.addModule(
-    URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'text/javascript' }))
-  );
+  latestScore = 0;
+  history = [];
+  ww.reset();
 
-  const source = audioCtx.createMediaStreamSource(stream);
-  workletNode = new AudioWorkletNode(audioCtx, 'juno-capture');
-  workletNode.port.onmessage = (e) => {
-    if (listening) enqueue(e.data);
-  };
-  const mute = audioCtx.createGain();
-  mute.gain.value = 0;
-  source.connect(workletNode).connect(mute).connect(audioCtx.destination);
+  mic = await createMicCapture(async (samples) => {
+    const scores = await ww.processChunk(samples);
+    latestScore = scores[WAKE_WORD];
+    history.push({ t: performance.now(), s: latestScore });
+  });
 
   listening = true;
   startedAt = performance.now();
   lastDetect = 0;
-  latestScore = 0;
-  history = [];
-  ww.reset();
   consoleEl.classList.add('listening');
   liveLabel.textContent = 'listening';
   micLabel.textContent = 'stop';
@@ -230,13 +94,8 @@ async function startListening() {
 
 async function stopListening() {
   listening = false;
-  queue = [];
-  if (workletNode) workletNode.port.onmessage = null;
-  if (stream) stream.getTracks().forEach((t) => t.stop());
-  if (audioCtx) await audioCtx.close();
-  stream = null;
-  audioCtx = null;
-  workletNode = null;
+  if (mic) await mic.stop();
+  mic = null;
   consoleEl.classList.remove('listening', 'detecting');
   liveLabel.textContent = 'standby';
   micLabel.textContent = 'start listening';
@@ -244,21 +103,6 @@ async function stopListening() {
 }
 
 /* ------------------------------- detection ------------------------------ */
-
-function beep() {
-  const now = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(660, now);
-  osc.frequency.exponentialRampToValueAtTime(1180, now + 0.18);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start(now);
-  osc.stop(now + 0.4);
-}
 
 function onDetect(score) {
   const list = logEl.querySelector('ul') || (() => {
@@ -279,7 +123,7 @@ function onDetect(score) {
 
   consoleEl.classList.add('detecting');
   setTimeout(() => consoleEl.classList.remove('detecting'), 900);
-  if (audioCtx) beep();
+  beep(mic && mic.audioContext);
 }
 
 function checkDetection(now) {
@@ -377,14 +221,7 @@ micBtn.addEventListener('click', async () => {
     }
   } catch (err) {
     console.error(err);
-    setStatus(
-      err.name === 'NotAllowedError'
-        ? 'Microphone permission denied — allow access and try again.'
-        : `Microphone error: ${err.message}`,
-      true
-    );
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    if (audioCtx) audioCtx.close().catch(() => {});
+    setStatus(err.message, true);
     listening = false;
     consoleEl.classList.remove('listening');
     liveLabel.textContent = 'standby';

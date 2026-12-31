@@ -4,14 +4,15 @@
 [![Pages](https://img.shields.io/badge/live%20demo-juno%20%E2%80%94%20github%20pages-7cff9b)](https://hirdaya-shrestha.github.io/juno/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**`oyee juno`** is a custom wake word: a **201 KB** ONNX model that listens for the phrase
-*"oyee juno"*. It is trained entirely on a free Kaggle GPU with
-[openWakeWord](https://github.com/dscripka/openWakeWord), committed to this repository as a
-single file, and runs **live in your browser** — the whole demo page is served from GitHub
-Pages and performs inference client-side. No server, no upload; microphone audio never
+**`oyee juno`** is a custom wake word: a **405 KB** ONNX model that listens for the phrase
+*"oyee juno"*. Three sibling models — `red.onnx`, `blue.onnx`, `green.onnx` — do the same
+for the words "red", "blue" and "green". All four are trained entirely on a free Kaggle GPU
+with [openWakeWord](https://github.com/dscripka/openWakeWord), committed to this repository
+as single files, and run **live in your browser** — the demo pages are served from GitHub
+Pages and perform inference client-side. No server, no upload; microphone audio never
 leaves the device.
 
-**▶ [Live demo](https://hirdaya-shrestha.github.io/juno/)** · **[The model](models/oyee_juno.onnx)** · **[The training notebook](juno_train.ipynb)**
+**▶ [Live demo](https://hirdaya-shrestha.github.io/juno/)** · **[Colour bulb demo](https://hirdaya-shrestha.github.io/juno/bulb.html)** · **[The model](models/oyee_juno.onnx)** · **[The training notebook](juno_train.ipynb)**
 
 ![juno live demo](docs/assets/demo.png)
 
@@ -32,7 +33,8 @@ leaves the device.
 | | |
 |---|---|
 | **Wake phrase** | `oyee juno` |
-| **File** | [`models/oyee_juno.onnx`](models/oyee_juno.onnx) · 201 KB |
+| **File** | [`models/oyee_juno.onnx`](models/oyee_juno.onnx) · 405 KB |
+| **Siblings** | [`red.onnx`](models/red.onnx), [`blue.onnx`](models/blue.onnx), [`green.onnx`](models/green.onnx) · 201 KB each — same interface, trained on the words *red*, *blue* and *green* |
 | **Input** | `float32 [1, 16, 96]` — the last 16 speech-embedding frames (80 ms hops ≈ 1.3 s of context) |
 | **Output** | `float32 [1, 1]` — sigmoid probability; use a threshold of `0.50` |
 | **Feature stack** | `melspectrogram.onnx` (32 mel bins) → `embedding_model.onnx` (96-d speech embedding) → fully-connected classifier |
@@ -41,12 +43,23 @@ leaves the device.
 
 ## Live demo (GitHub Pages)
 
-The [`docs/`](docs/) folder is a static site deployed by GitHub Pages. It loads three ONNX
-graphs and streams the microphone through them at 12.5 Hz:
+The [`docs/`](docs/) folder is a static site deployed by GitHub Pages with two demos that
+share one streaming pipeline, running the microphone through the models at 12.5 Hz:
 
 1. `melspectrogram.onnx` — 32-bin mel spectrogram of each 80 ms chunk
 2. `embedding_model.onnx` — Google speech embedding over a 76-frame window
-3. `oyee_juno.onnx` — the classifier, over a rolling 16-frame buffer
+3. one or more classifiers (`oyee_juno.onnx`, or `red`/`blue`/`green.onnx`) over a rolling
+   16-frame buffer
+
+**[`index.html`](docs/index.html)** — the original demo: say *"oyee juno"* and a confidence
+meter, a 15-second score trace and a detection log react.
+
+**[`bulb.html`](docs/bulb.html)** — the colour bulb: say *"red"*, *"blue"* or *"green"* and
+a hanging bulb ignites in that colour, with all three classifiers scoring the same features
+side by side. Each colour chip doubles as a live score bar, and a *cycle colours* button
+plays the whole thing without a microphone.
+
+![colour bulb demo](docs/assets/bulb.png)
 
 Requirements: a browser with WebAssembly and microphone access (desktop Chrome, Edge,
 Firefox or Safari). First load downloads the two openWakeWord feature models (~2.3 MB) plus
@@ -68,11 +81,15 @@ python3 -m http.server 8000 --directory /tmp/juno-site
 juno/
 ├── juno_train.ipynb            # Kaggle training notebook (train + publish)
 ├── models/
-│   └── oyee_juno.onnx          # the trained wake-word model
-├── docs/                       # GitHub Pages site (the live demo)
-│   ├── index.html              # landing page + demo UI
+│   ├── oyee_juno.onnx          # "oyee juno" wake-word model
+│   └── red.onnx blue.onnx green.onnx   # the three colour wake words
+├── docs/                       # GitHub Pages site (both live demos)
+│   ├── index.html              # landing page + "oyee juno" demo UI
+│   ├── app.js                  # UI for the "oyee juno" demo
+│   ├── bulb.html bulb.js bulb.css      # colour-bulb demo
 │   ├── wakeword.js             # streaming inference pipeline (browser port)
-│   └── app.js                  # microphone capture, UI, score rendering
+│   ├── runtime.js              # shared ONNX Runtime / model loaders
+│   └── mic.js                  # shared microphone capture + beep
 ├── scripts/
 │   └── validate_models.py      # ONNX model smoke test used by CI
 ├── tests/
@@ -145,13 +162,19 @@ accounting). It talks to plain `InferenceSession` objects, so the same file runs
 proves the shipped code works:
 
 - `tests/smoke.mjs` feeds 6 seconds of deterministic test audio through `docs/wakeword.js`
-  and asserts the scores are finite probabilities in `[0, 1]`.
+  with **all four** classifiers attached and asserts each score stream is finite
+  probabilities in `[0, 1]`.
 - The port was also diffed frame-by-frame against the reference Python implementation
   (`openwakeword.Model.predict`) on the same audio: **identical scores** (max absolute
   difference `0.0`).
 
-[`docs/app.js`](docs/app.js) handles microphone capture (AudioWorklet at 16 kHz), queues
-audio for inference, and renders the confidence meter, score history and detection log.
+The pipeline takes a dictionary of classifiers, so the mel and embedding passes happen once
+and every model scores the same features — that is what lets `bulb.html` run three wake
+words at once. [`docs/runtime.js`](docs/runtime.js) (ONNX Runtime and model loading) and
+[`docs/mic.js`](docs/mic.js) (AudioWorklet capture at 16 kHz, confirmation beep) are shared
+by both pages; [`docs/app.js`](docs/app.js) and [`docs/bulb.js`](docs/bulb.js) are the two
+UI controllers (confidence meter, score trace and log for the first; the animated bulb,
+colour chips and threshold for the second).
 
 ## CI and GitHub Pages workflows
 

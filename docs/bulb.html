@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>juno colour bulb — say red, blue or green</title>
+<meta name="description" content="Three wake-word models — red.onnx, blue.onnx and green.onnx — share one in-browser audio pipeline and light a virtual bulb in the colour you say.">
+<meta property="og:title" content="juno colour bulb — say red, blue or green">
+<meta property="og:description" content="Say a colour and watch it glow: three wake-word models running side by side in your browser.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b09'/%3E%3Cpath d='M16 5a7 7 0 0 0-4 12.7V21h8v-3.3A7 7 0 0 0 16 5z' fill='%237cff9b'/%3E%3Crect x='12' y='22' width='8' height='4' rx='1' fill='%238ba596'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bulb.css">
+</head>
+<body class="bulb-page">
+
+<div class="atmosphere" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="wordmark" href="index.html"><span class="dot" aria-hidden="true"></span>juno</a>
+  <nav aria-label="Main">
+    <a href="index.html#demo">demo</a>
+    <a href="bulb.html" aria-current="page">bulb</a>
+    <a href="index.html#model">model</a>
+    <a href="index.html#train">train</a>
+    <a class="gh" href="https://github.com/Hirdaya-Shrestha/juno" rel="noopener">github&nbsp;↗</a>
+  </nav>
+</header>
+
+<main>
+
+  <section class="hero">
+    <p class="eyebrow">three wake words · one bulb · in-browser inference</p>
+    <h1>Say a colour.<br><em>Watch it glow.</em></h1>
+    <p class="lede">
+      <strong>red</strong>, <strong>blue</strong> and <strong>green</strong> — three wake-word models
+      trained with the same Kaggle pipeline, stacked onto <em>one</em> shared feature pipeline in this
+      page. Every 80&nbsp;ms of your microphone is turned into mel features and speech embeddings once,
+      then scored by all three classifiers. Say a colour out loud and the bulb ignites in that colour.
+      Prefer the original? The <a href="index.html#demo">“oyee juno” demo</a> is still here.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#bulb">light it up</a>
+      <a class="btn ghost" href="index.html#model">model card</a>
+    </div>
+  </section>
+
+  <!-- ============================ BULB DEMO ============================ -->
+  <section id="bulb" class="bulb-wrap">
+
+    <div class="stage" id="stage">
+      <span class="stage-badge" id="stageBadge"><span class="badge-dot" aria-hidden="true"></span><span id="badgeLabel">standby</span></span>
+      <div class="wall-glow" aria-hidden="true"></div>
+
+      <svg class="bulb-svg" viewBox="0 0 240 400" role="img" aria-label="A hanging light bulb that glows in the colour of the word you say">
+        <defs>
+          <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#2f3734"/>
+            <stop offset="0.3" stop-color="#93a09c"/>
+            <stop offset="0.55" stop-color="#5b6764"/>
+            <stop offset="0.8" stop-color="#7e8b87"/>
+            <stop offset="1" stop-color="#2b3330"/>
+          </linearGradient>
+          <radialGradient id="innerGlow" cx="50%" cy="58%" r="55%">
+            <stop offset="0" stop-color="var(--bulb-color)" stop-opacity="0.95"/>
+            <stop offset="0.55" stop-color="var(--bulb-color)" stop-opacity="0.38"/>
+            <stop offset="1" stop-color="var(--bulb-color)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <g class="rays" aria-hidden="true">
+          <path d="M212 264 H238"/>
+          <path d="M194.4 318.1 L215.5 333.4"/>
+          <path d="M148.4 351.5 L156.5 376.2"/>
+          <path d="M91.6 351.5 L83.5 376.2"/>
+          <path d="M45.6 318.1 L24.5 333.4"/>
+          <path d="M28 264 H2"/>
+          <path d="M45.6 209.9 L24.5 194.6"/>
+          <path d="M91.6 176.5 L83.5 151.8"/>
+          <path d="M148.4 176.5 L156.5 151.8"/>
+          <path d="M194.4 209.9 L215.5 194.6"/>
+        </g>
+
+        <path class="cord" d="M120 0 V66"/>
+        <rect class="socket" x="96" y="64" width="48" height="60" rx="9"/>
+        <path class="socket-ridges" d="M101 80 H139 M101 96 H139 M101 112 H139"/>
+
+        <path class="glass" d="M100 124 C100 154 46 178 46 248 C46 314 78 354 120 354 C162 354 194 314 194 248 C194 178 140 154 140 124 Z"/>
+        <ellipse class="inner-glow" cx="120" cy="264" rx="66" ry="62" fill="url(#innerGlow)"/>
+        <path class="highlight" d="M74 202 Q64 248 76 294"/>
+
+        <g class="filament">
+          <path class="wire" d="M110 130 V242"/>
+          <path class="wire" d="M130 130 V242"/>
+          <path class="coil" d="M110 242 L115 220 L120 242 L125 220 L130 242"/>
+        </g>
+      </svg>
+
+      <div class="particles" aria-hidden="true">
+        <span style="--x: 16%; --d: -0.4s; --dur: 6.5s"></span>
+        <span style="--x: 28%; --d: -2.1s; --dur: 5.5s"></span>
+        <span style="--x: 39%; --d: -3.6s; --dur: 7s"></span>
+        <span style="--x: 50%; --d: -1.2s; --dur: 6s"></span>
+        <span style="--x: 61%; --d: -4.4s; --dur: 5.8s"></span>
+        <span style="--x: 72%; --d: -2.8s; --dur: 6.8s"></span>
+        <span style="--x: 84%; --d: -0.9s; --dur: 5.2s"></span>
+        <span style="--x: 33%; --d: -5.1s; --dur: 6.2s"></span>
+      </div>
+
+      <p class="stage-hint" id="hint">say “red”, “blue” or “green”</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-bar">
+        <span class="live" id="liveBadge"><span class="live-dot" aria-hidden="true"></span><span id="liveLabel">standby</span></span>
+        <span class="panel-meta">3 classifiers · 12.5&nbsp;Hz</span>
+      </div>
+
+      <div class="chips" role="group" aria-label="Wake words">
+        <button class="chip" type="button" data-name="red" style="--c: #ef4444" aria-label="Preview the red wake word">
+          <span class="chip-top"><span class="chip-dot" aria-hidden="true"></span><span class="chip-word">say “red”</span></span>
+          <span class="chip-bar" aria-hidden="true"><i></i></span>
+          <span class="chip-foot"><span class="chip-score">0.000</span><span class="chip-file">red.onnx</span></span>
+        </button>
+        <button class="chip" type="button" data-name="blue" style="--c: #3b82f6" aria-label="Preview the blue wake word">
+          <span class="chip-top"><span class="chip-dot" aria-hidden="true"></span><span class="chip-word">say “blue”</span></span>
+          <span class="chip-bar" aria-hidden="true"><i></i></span>
+          <span class="chip-foot"><span class="chip-score">0.000</span><span class="chip-file">blue.onnx</span></span>
+        </button>
+        <button class="chip" type="button" data-name="green" style="--c: #22c55e" aria-label="Preview the green wake word">
+          <span class="chip-top"><span class="chip-dot" aria-hidden="true"></span><span class="chip-word">say “green”</span></span>
+          <span class="chip-bar" aria-hidden="true"><i></i></span>
+          <span class="chip-foot"><span class="chip-score">0.000</span><span class="chip-file">green.onnx</span></span>
+        </button>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary big" id="micBtn" disabled>
+          <span id="micLabel">loading models…</span>
+        </button>
+        <button class="btn ghost" id="cycleBtn" disabled title="Play the three colours without the microphone">cycle colours</button>
+        <label class="threshold">
+          <span>threshold <output id="thresholdValue">0.50</output></span>
+          <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.50">
+        </label>
+        <button class="btn ghost" id="resetBtn" title="Clear the models' audio history">reset</button>
+      </div>
+
+      <p class="status" id="status" role="status">Loading ONNX Runtime…</p>
+
+      <div class="log" id="log" aria-live="polite">
+        <p class="log-empty">No detections yet — press start and say a colour out loud.</p>
+      </div>
+
+      <p class="panel-note">
+        All three models share one mel&nbsp;spectrogram and embedding pass — only the small
+        classifiers run three times. Microphone audio never leaves this device.
+        Click a colour chip to preview it without the mic.
+      </p>
+    </div>
+
+  </section>
+
+</main>
+
+<footer>
+  <span class="wordmark small"><span class="dot" aria-hidden="true"></span>juno</span>
+  <span class="muted">red · blue · green — trained on Kaggle · MIT</span>
+  <a class="muted" href="https://github.com/Hirdaya-Shrestha/juno" rel="noopener">github.com/Hirdaya-Shrestha/juno</a>
+</footer>
+
+<script type="module" src="bulb.js"></script>
+</body>
+</html>
