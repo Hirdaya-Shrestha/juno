@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>juno — a wake word you can try in this page</title>
-<meta name="description" content="oyee juno is a 405 KB openWakeWord wake-word model trained on Kaggle and running live in your browser with ONNX Runtime Web. No server, no audio leaves your device.">
+<meta name="description" content="oyee juno is a 405 KB openWakeWord wake-word model trained on Kaggle and running live in your browser with ONNX Runtime Web — plus red, blue and green wake words that light a virtual bulb. No server, no audio leaves your device.">
 <meta property="og:title" content="juno — a wake word you can try in this page">
-<meta property="og:description" content="A custom wake-word model trained with openWakeWord on Kaggle, running fully client-side in your browser.">
+<meta property="og:description" content="A custom wake-word model trained with openWakeWord on Kaggle, running fully client-side in your browser — say a colour and watch it glow.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070b09'/%3E%3Cpath d='M4 16h4l3-9 4 18 3-13 3 8 2-4h5' stroke='%237cff9b' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bulb.css">
 </head>
 <body>
 
@@ -22,7 +23,7 @@
   <a class="wordmark" href="#top"><span class="dot" aria-hidden="true"></span>juno</a>
   <nav aria-label="Main">
     <a href="#demo">demo</a>
-    <a href="bulb.html">bulb</a>
+    <a href="#bulb">bulb</a>
     <a href="#how">how&nbsp;it&nbsp;works</a>
     <a href="#model">model</a>
     <a href="#train">train</a>
@@ -98,11 +99,137 @@
       <h3>Before you start</h3>
       <ul>
         <li>Allow microphone access — audio is processed locally and never transmitted.</li>
-        <li>Downloads once: the two openWakeWord feature models (~2.3&nbsp;MB) and the ONNX Runtime Web runtime.</li>
+        <li>Downloads once: the two openWakeWord feature models (~2.3&nbsp;MB), the four wake-word classifiers (~1&nbsp;MB) and the ONNX Runtime Web runtime.</li>
         <li>Say the phrase naturally: <strong>“oyee juno”</strong>, roughly two syllables in, two out.</li>
         <li>Works best on desktop Chrome, Edge, Firefox or Safari with a reasonably quiet room.</li>
       </ul>
     </aside>
+  </section>
+
+  <!-- ============================ COLOUR BULB ============================ -->
+  <section id="bulb">
+    <h2 class="section-title">The colour bulb</h2>
+    <p class="lede bulb-lede">
+      Three more wake words ride the same pipeline: <strong>red</strong>, <strong>blue</strong>
+      and <strong>green</strong> are scored alongside <em>oyee&nbsp;juno</em> on every 80&nbsp;ms
+      of microphone audio — one mel and embedding pass, four small classifiers. Say a colour out
+      loud and the bulb ignites in it. <span class="muted">No microphone? Click a colour chip to
+      preview it, or press <em>cycle&nbsp;colours</em>.</span>
+    </p>
+
+    <div class="bulb-wrap">
+
+      <div class="stage" id="bulbStage">
+        <span class="stage-badge"><span class="badge-dot" aria-hidden="true"></span><span id="bulbBadgeLabel">standby</span></span>
+        <div class="wall-glow" aria-hidden="true"></div>
+
+        <svg class="bulb-svg" viewBox="0 0 240 400" role="img" aria-label="A hanging light bulb that glows in the colour of the word you say">
+          <defs>
+            <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#2f3734"/>
+              <stop offset="0.3" stop-color="#93a09c"/>
+              <stop offset="0.55" stop-color="#5b6764"/>
+              <stop offset="0.8" stop-color="#7e8b87"/>
+              <stop offset="1" stop-color="#2b3330"/>
+            </linearGradient>
+            <radialGradient id="innerGlow" cx="50%" cy="58%" r="55%">
+              <stop offset="0" stop-color="var(--bulb-color)" stop-opacity="0.95"/>
+              <stop offset="0.55" stop-color="var(--bulb-color)" stop-opacity="0.38"/>
+              <stop offset="1" stop-color="var(--bulb-color)" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <g class="rays" aria-hidden="true">
+            <path d="M212 264 H238"/>
+            <path d="M194.4 318.1 L215.5 333.4"/>
+            <path d="M148.4 351.5 L156.5 376.2"/>
+            <path d="M91.6 351.5 L83.5 376.2"/>
+            <path d="M45.6 318.1 L24.5 333.4"/>
+            <path d="M28 264 H2"/>
+            <path d="M45.6 209.9 L24.5 194.6"/>
+            <path d="M91.6 176.5 L83.5 151.8"/>
+            <path d="M148.4 176.5 L156.5 151.8"/>
+            <path d="M194.4 209.9 L215.5 194.6"/>
+          </g>
+
+          <path class="cord" d="M120 0 V66"/>
+          <rect class="socket" x="96" y="64" width="48" height="60" rx="9"/>
+          <path class="socket-ridges" d="M101 80 H139 M101 96 H139 M101 112 H139"/>
+
+          <path class="glass" d="M100 124 C100 154 46 178 46 248 C46 314 78 354 120 354 C162 354 194 314 194 248 C194 178 140 154 140 124 Z"/>
+          <ellipse class="inner-glow" cx="120" cy="264" rx="66" ry="62" fill="url(#innerGlow)"/>
+          <path class="highlight" d="M74 202 Q64 248 76 294"/>
+
+          <g class="filament">
+            <path class="wire" d="M110 130 V242"/>
+            <path class="wire" d="M130 130 V242"/>
+            <path class="coil" d="M110 242 L115 220 L120 242 L125 220 L130 242"/>
+          </g>
+        </svg>
+
+        <div class="particles" aria-hidden="true">
+          <span style="--x: 16%; --d: -0.4s; --dur: 6.5s"></span>
+          <span style="--x: 28%; --d: -2.1s; --dur: 5.5s"></span>
+          <span style="--x: 39%; --d: -3.6s; --dur: 7s"></span>
+          <span style="--x: 50%; --d: -1.2s; --dur: 6s"></span>
+          <span style="--x: 61%; --d: -4.4s; --dur: 5.8s"></span>
+          <span style="--x: 72%; --d: -2.8s; --dur: 6.8s"></span>
+          <span style="--x: 84%; --d: -0.9s; --dur: 5.2s"></span>
+          <span style="--x: 33%; --d: -5.1s; --dur: 6.2s"></span>
+        </div>
+
+        <p class="stage-hint" id="bulbHint">say “red”, “blue” or “green”</p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-bar">
+          <span class="live" id="bulbLive"><span class="live-dot" aria-hidden="true"></span><span id="bulbLiveLabel">standby</span></span>
+          <span class="panel-meta">3 classifiers · 12.5&nbsp;Hz</span>
+        </div>
+
+        <div class="chips" role="group" aria-label="Colour wake words">
+          <button class="chip" type="button" data-name="red" style="--c: #ef4444" aria-label="Preview the red wake word">
+            <span class="chip-top"><span class="chip-dot" aria-hidden="true"></span><span class="chip-word">say “red”</span></span>
+            <span class="chip-bar" aria-hidden="true"><i></i></span>
+            <span class="chip-foot"><span class="chip-score">0.000</span><span class="chip-file">red.onnx</span></span>
+          </button>
+          <button class="chip" type="button" data-name="blue" style="--c: #3b82f6" aria-label="Preview the blue wake word">
+            <span class="chip-top"><span class="chip-dot" aria-hidden="true"></span><span class="chip-word">say “blue”</span></span>
+            <span class="chip-bar" aria-hidden="true"><i></i></span>
+            <span class="chip-foot"><span class="chip-score">0.000</span><span class="chip-file">blue.onnx</span></span>
+          </button>
+          <button class="chip" type="button" data-name="green" style="--c: #22c55e" aria-label="Preview the green wake word">
+            <span class="chip-top"><span class="chip-dot" aria-hidden="true"></span><span class="chip-word">say “green”</span></span>
+            <span class="chip-bar" aria-hidden="true"><i></i></span>
+            <span class="chip-foot"><span class="chip-score">0.000</span><span class="chip-file">green.onnx</span></span>
+          </button>
+        </div>
+
+        <div class="controls">
+          <button class="btn primary big" id="bulbMicBtn" disabled>
+            <span id="bulbMicLabel">loading models…</span>
+          </button>
+          <button class="btn ghost" id="bulbCycleBtn" disabled title="Play the three colours without the microphone">cycle colours</button>
+          <label class="threshold">
+            <span>threshold <output id="bulbThresholdValue">0.50</output></span>
+            <input type="range" id="bulbThreshold" min="0.05" max="0.95" step="0.05" value="0.50">
+          </label>
+          <button class="btn ghost" id="bulbResetBtn" title="Clear the models' audio history">reset</button>
+        </div>
+
+        <p class="status" id="bulbStatus" role="status">Loading models…</p>
+
+        <div class="log" id="bulbLog" aria-live="polite">
+          <p class="log-empty">No detections yet — press start and say a colour out loud.</p>
+        </div>
+
+        <p class="panel-note">
+          All four classifiers share one mel&nbsp;spectrogram and embedding pass — only the small
+          classifier heads run repeatedly. Microphone audio never leaves this device.
+        </p>
+      </div>
+
+    </div>
   </section>
 
   <!-- ============================ HOW IT WORKS ============================ -->
@@ -133,8 +260,8 @@
         <span class="step-num">03</span>
         <h3>Run it anywhere</h3>
         <p>
-          This page fetches the three ONNX graphs — mel&nbsp;spectrogram, speech&nbsp;embedding and
-          the wake-word classifier — and streams your microphone through them at 12.5&nbsp;Hz
+          This page fetches the ONNX graphs — mel&nbsp;spectrogram, speech&nbsp;embedding and the
+          four wake-word classifiers — and streams your microphone through them at 12.5&nbsp;Hz
           using <a href="https://onnxruntime.ai/" rel="noopener">ONNX Runtime Web</a> (WASM).
           The same file runs on-device in Python, embedded devices, or your own app.
         </p>
@@ -211,7 +338,7 @@ if score &gt;= 0.50:
     print("wake word detected!")</code></pre>
       </div>
       <div>
-        <p>The same three-graph pipeline is what powers the demo above — port it to any
+        <p>The same graph pipeline is what powers the demos above — port it to any
         runtime that speaks ONNX:</p>
 <pre class="code" aria-label="Pipeline stages"><code>mic (16 kHz int16)
    │  80 ms chunks
@@ -222,7 +349,10 @@ melspectrogram.onnx   →  32-bin mel, ×/10 + 2
 embedding_model.onnx  →  96-d speech embedding
    │  rolling 16-frame buffer
    ▼
-oyee_juno.onnx        →  P("oyee juno")</code></pre>
+oyee_juno.onnx        →  P("oyee juno")
+red.onnx              →  P("red")     ← the colour bulb
+blue.onnx             →  P("blue")
+green.onnx            →  P("green")</code></pre>
         <p class="muted">The browser port of this pipeline lives in
           <a href="https://github.com/Hirdaya-Shrestha/juno/blob/main/docs/wakeword.js"><code>docs/wakeword.js</code></a>
           and is verified to produce identical scores to the reference Python implementation.</p>

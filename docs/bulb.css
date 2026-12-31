@@ -1,23 +1,11 @@
-/* Colour-bulb demo — extends the shared design tokens in style.css. */
+/* Colour-bulb section — extends the shared design tokens in style.css.
+   Selectors that style.css already defines (.status, .log, .controls,
+   .threshold, .live, .btn.big) are scoped to .panel so the original
+   demo console keeps its own look. */
 
 :root {
   --bulb-color: #7cff9b; /* replaced live with red / blue / green */
 }
-
-.bulb-page .hero {
-  padding-top: clamp(2.5rem, 6vw, 4.5rem);
-  padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
-}
-
-.bulb-page .hero h1 {
-  font-size: clamp(2.6rem, 7vw, 5rem);
-}
-
-.bulb-page .hero .lede {
-  max-width: 58ch;
-}
-
-/* ---------------------------------- stage -------------------------------- */
 
 .bulb-wrap {
   display: grid;
@@ -25,6 +13,10 @@
   gap: clamp(1.25rem, 3vw, 2.5rem);
   align-items: start;
 }
+
+.bulb-lede { margin-top: -0.6rem; }
+
+/* ---------------------------------- stage -------------------------------- */
 
 .stage {
   position: sticky;
@@ -272,26 +264,24 @@
   gap: 0.75rem;
 }
 
-.live {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+.panel .live {
   font-family: var(--mono);
   font-size: 0.72rem;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
-.live-dot {
+.panel .live-dot {
   width: 0.55rem;
   height: 0.55rem;
-  border-radius: 50%;
   background: var(--muted);
 }
 
-.live.listening .live-dot {
+.panel .live.listening { color: var(--phosphor); }
+
+.panel .live.listening .live-dot {
   background: var(--phosphor);
+  box-shadow: 0 0 0.6rem var(--phosphor);
   animation: badge-pulse 1.4s ease-in-out infinite;
 }
 
@@ -404,14 +394,12 @@
 
 /* controls */
 
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.panel .controls {
   gap: 0.7rem;
+  margin-bottom: 0;
 }
 
-.btn.big {
+.panel .btn.big {
   flex: 1 1 auto;
   justify-content: center;
   padding-top: 0.85rem;
@@ -419,57 +407,54 @@
   font-size: 0.95rem;
 }
 
-.threshold {
+.panel .threshold {
   flex: 1 1 100%;
-  display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  font-family: var(--mono);
+  min-width: 0;
   font-size: 0.72rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
-.threshold output {
+.panel .threshold span {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0;
+}
+
+.panel .threshold output {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
-.threshold input[type='range'] {
-  width: 100%;
-  accent-color: var(--phosphor);
-}
-
-.status {
+.panel .status {
   margin: 0;
   min-height: 1.3em;
-  font-family: var(--mono);
-  font-size: 0.78rem;
   color: var(--muted);
 }
 
-.status.error {
+.panel .status.error {
   color: #ff7b72;
 }
 
 /* detection log */
 
-.log {
+.panel .log {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   max-height: 11rem;
   overflow-y: auto;
+  min-height: 0;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--line);
+  border-top: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
 }
 
-.log-empty {
-  margin: 0;
-  font-family: var(--mono);
+.panel .log-empty {
   font-size: 0.74rem;
   color: var(--muted);
   opacity: 0.8;
@@ -535,25 +520,5 @@
 
   .chips {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bulb-svg,
-  .stage.lit .wall-glow,
-  .stage.lit .bulb-svg .rays path,
-  .stage.lit .particles span,
-  .stage.lit .badge-dot,
-  .live.listening .live-dot,
-  .log-line {
-    animation: none !important;
-  }
-
-  .wall-glow,
-  .bulb-svg,
-  .bulb-svg .inner-glow,
-  .bulb-svg .rays path,
-  .chip-bar i {
-    transition-duration: 0.01ms !important;
   }
 }

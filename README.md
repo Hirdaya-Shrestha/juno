@@ -12,7 +12,7 @@ as single files, and run **live in your browser** — the demo pages are served 
 Pages and perform inference client-side. No server, no upload; microphone audio never
 leaves the device.
 
-**▶ [Live demo](https://hirdaya-shrestha.github.io/juno/)** · **[Colour bulb demo](https://hirdaya-shrestha.github.io/juno/bulb.html)** · **[The model](models/oyee_juno.onnx)** · **[The training notebook](juno_train.ipynb)**
+**▶ [Live demo](https://hirdaya-shrestha.github.io/juno/)** · **[Colour bulb section](https://hirdaya-shrestha.github.io/juno/#bulb)** · **[The model](models/oyee_juno.onnx)** · **[The training notebook](juno_train.ipynb)**
 
 ![juno live demo](docs/assets/demo.png)
 
@@ -43,27 +43,29 @@ leaves the device.
 
 ## Live demo (GitHub Pages)
 
-The [`docs/`](docs/) folder is a static site deployed by GitHub Pages with two demos that
-share one streaming pipeline, running the microphone through the models at 12.5 Hz:
+The [`docs/`](docs/) folder is a static site deployed by GitHub Pages: one page with two
+demos sharing a single streaming pipeline that runs the microphone through the models at
+12.5 Hz:
 
 1. `melspectrogram.onnx` — 32-bin mel spectrogram of each 80 ms chunk
 2. `embedding_model.onnx` — Google speech embedding over a 76-frame window
-3. one or more classifiers (`oyee_juno.onnx`, or `red`/`blue`/`green.onnx`) over a rolling
-   16-frame buffer
+3. four classifiers (`oyee_juno.onnx`, `red.onnx`, `blue.onnx`, `green.onnx`) over a rolling
+   16-frame buffer — the mel and embedding passes happen once, every classifier scores the
+   same features
 
-**[`index.html`](docs/index.html)** — the original demo: say *"oyee juno"* and a confidence
-meter, a 15-second score trace and a detection log react.
+**The `#demo` section** — say *"oyee juno"* and a confidence meter, a 15-second score trace
+and a detection log react.
 
-**[`bulb.html`](docs/bulb.html)** — the colour bulb: say *"red"*, *"blue"* or *"green"* and
-a hanging bulb ignites in that colour, with all three classifiers scoring the same features
-side by side. Each colour chip doubles as a live score bar, and a *cycle colours* button
-plays the whole thing without a microphone.
+**The `#bulb` section** — say *"red"*, *"blue"* or *"green"* and a hanging bulb ignites in
+that colour, with all three colour classifiers shown side by side as live score bars. Each
+colour chip can also be clicked to preview it, and a *cycle colours* button plays the whole
+thing without a microphone. The same microphone stream feeds both sections.
 
-![colour bulb demo](docs/assets/bulb.png)
+![the colour bulb section](docs/assets/bulb.png)
 
 Requirements: a browser with WebAssembly and microphone access (desktop Chrome, Edge,
-Firefox or Safari). First load downloads the two openWakeWord feature models (~2.3 MB) plus
-the ONNX Runtime Web runtime.
+Firefox or Safari). First load downloads the two openWakeWord feature models (~2.3 MB), the
+four wake-word classifiers (~1 MB) and the ONNX Runtime Web runtime.
 
 To preview it locally, serve the assembled site exactly as the Pages workflow does:
 
@@ -83,10 +85,10 @@ juno/
 ├── models/
 │   ├── oyee_juno.onnx          # "oyee juno" wake-word model
 │   └── red.onnx blue.onnx green.onnx   # the three colour wake words
-├── docs/                       # GitHub Pages site (both live demos)
-│   ├── index.html              # landing page + "oyee juno" demo UI
-│   ├── app.js                  # UI for the "oyee juno" demo
-│   ├── bulb.html bulb.js bulb.css      # colour-bulb demo
+├── docs/                       # GitHub Pages site (the live demo page)
+│   ├── index.html              # landing page + both demo sections (#demo, #bulb)
+│   ├── app.js                  # page controller: mic, pipeline, “oyee juno” console
+│   ├── bulb.js bulb.css        # colour-bulb section (UI module + styling)
 │   ├── wakeword.js             # streaming inference pipeline (browser port)
 │   ├── runtime.js              # shared ONNX Runtime / model loaders
 │   └── mic.js                  # shared microphone capture + beep
@@ -169,12 +171,13 @@ proves the shipped code works:
   difference `0.0`).
 
 The pipeline takes a dictionary of classifiers, so the mel and embedding passes happen once
-and every model scores the same features — that is what lets `bulb.html` run three wake
-words at once. [`docs/runtime.js`](docs/runtime.js) (ONNX Runtime and model loading) and
+and every model scores the same features — that is what lets the `#bulb` section run three
+colour wake words alongside *oyee juno* on one microphone stream.
+[`docs/runtime.js`](docs/runtime.js) (ONNX Runtime and model loading) and
 [`docs/mic.js`](docs/mic.js) (AudioWorklet capture at 16 kHz, confirmation beep) are shared
-by both pages; [`docs/app.js`](docs/app.js) and [`docs/bulb.js`](docs/bulb.js) are the two
-UI controllers (confidence meter, score trace and log for the first; the animated bulb,
-colour chips and threshold for the second).
+infrastructure; [`docs/app.js`](docs/app.js) is the page controller (boot, microphone,
+confidence meter, score trace and log) and [`docs/bulb.js`](docs/bulb.js) is the colour-bulb
+UI module it initialises (animated bulb, colour chips, threshold, detection log).
 
 ## CI and GitHub Pages workflows
 

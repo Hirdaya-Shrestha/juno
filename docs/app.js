@@ -1,12 +1,15 @@
-// UI controller for the juno live demo.
+// UI controller for the juno demo page: the “oyee juno” console and the colour bulb,
+// both fed by one microphone and one shared inference pipeline.
 import { createWakeWord } from './wakeword.js';
 import { loadOrt, fetchFeatureModels, fetchWakeWord } from './runtime.js';
 import { createMicCapture, beep } from './mic.js';
+import { initBulb } from './bulb.js';
 
 const TRACE_SECONDS = 15;
 const WARMUP_MS = 1600; // the classifier needs ~1.3 s of embedding history
 const DETECT_DEBOUNCE_MS = 1500;
 const WAKE_WORD = 'oyee_juno';
+const COLOUR_WORDS = ['red', 'blue', 'green'];
 
 const $ = (id) => document.getElementById(id);
 const consoleEl = $('console');
@@ -24,6 +27,7 @@ const liveLabel = $('liveLabel');
 const logEl = $('log');
 
 let ww = null;
+let bulb = null;
 let threshold = 0.5;
 let listening = false;
 let startedAt = 0;
@@ -37,35 +41,48 @@ function setStatus(text, isError = false) {
   statusEl.classList.toggle('error', isError);
 }
 
+// Boot progress is shown in both sections; afterwards each manages its own status.
+function bootStatus(text, isError = false) {
+  setStatus(text, isError);
+  if (bulb) bulb.setStatus(text, isError);
+}
+
 async function boot() {
+  bulb = initBulb({
+    onReset: resetPipeline,
+    getAudioContext: () => mic && mic.audioContext,
+  });
+
   try {
-    setStatus('Loading ONNX Runtime…');
+    bootStatus('Loading ONNX Runtime…');
     await loadOrt();
 
-    setStatus('Loading wake-word model…');
-    const wakeWord = await fetchWakeWord(WAKE_WORD, (p) =>
-      setStatus(`Loading wake-word model… ${Math.round(p * 100)}%`)
-    );
+    const wakeWords = {};
+    for (const name of [WAKE_WORD, ...COLOUR_WORDS]) {
+      bootStatus(`Loading ${name}.onnx…`);
+      wakeWords[name] = await fetchWakeWord(name, (p) =>
+        bootStatus(`Loading ${name}.onnx… ${Math.round(p * 100)}%`)
+      );
+    }
 
+    bootStatus('Loading feature models…');
     const features = await fetchFeatureModels((name, p) =>
-      setStatus(`Loading ${name}… ${Math.round(p * 100)}%`)
+      bootStatus(`Loading ${name}… ${Math.round(p * 100)}%`)
     );
 
-    setStatus('Building inference sessions…');
-    ww = await createWakeWord({
-      ort: window.ort,
-      ...features,
-      wakeWords: { [WAKE_WORD]: wakeWord },
-    });
+    bootStatus('Building inference sessions…');
+    ww = await createWakeWord({ ort: window.ort, ...features, wakeWords });
 
     micBtn.disabled = false;
     micLabel.textContent = 'start listening';
     setStatus('Ready — press start, then say “oyee juno”.');
+    bulb.ready();
     requestAnimationFrame(render);
   } catch (err) {
     console.error(err);
     setStatus(`Failed to load: ${err.message}`, true);
     micLabel.textContent = 'unavailable';
+    bulb.fail(`Failed to load: ${err.message}`);
   }
 }
 
@@ -81,6 +98,7 @@ async function startListening() {
     const scores = await ww.processChunk(samples);
     latestScore = scores[WAKE_WORD];
     history.push({ t: performance.now(), s: latestScore });
+    bulb.onScores(scores);
   });
 
   listening = true;
@@ -89,6 +107,7 @@ async function startListening() {
   consoleEl.classList.add('listening');
   liveLabel.textContent = 'listening';
   micLabel.textContent = 'stop';
+  bulb.setListening(true);
   setStatus('Listening — say “oyee juno”.');
 }
 
@@ -99,7 +118,15 @@ async function stopListening() {
   consoleEl.classList.remove('listening', 'detecting');
   liveLabel.textContent = 'standby';
   micLabel.textContent = 'start listening';
+  bulb.setListening(false);
   setStatus('Stopped.');
+}
+
+function resetPipeline() {
+  if (!ww) return;
+  ww.reset();
+  history = [];
+  latestScore = 0;
 }
 
 /* ------------------------------- detection ------------------------------ */
@@ -211,8 +238,10 @@ function render(now) {
 
 /* -------------------------------- wiring -------------------------------- */
 
-micBtn.addEventListener('click', async () => {
-  micBtn.disabled = true;
+const bulbMicBtn = $('bulbMicBtn');
+
+async function toggleListening() {
+  micBtn.disabled = bulbMicBtn.disabled = true;
   try {
     if (listening) {
       await stopListening();
@@ -222,19 +251,23 @@ micBtn.addEventListener('click', async () => {
   } catch (err) {
     console.error(err);
     setStatus(err.message, true);
+    bulb.setStatus(err.message, true);
     listening = false;
     consoleEl.classList.remove('listening');
     liveLabel.textContent = 'standby';
+    micLabel.textContent = 'start listening';
+    bulb.setListening(false);
   } finally {
-    micBtn.disabled = false;
+    micBtn.disabled = bulbMicBtn.disabled = false;
   }
-});
+}
+
+micBtn.addEventListener('click', toggleListening);
+bulbMicBtn.addEventListener('click', toggleListening);
 
 resetBtn.addEventListener('click', () => {
   if (!ww) return;
-  ww.reset();
-  history = [];
-  latestScore = 0;
+  resetPipeline();
   setStatus(listening ? 'History cleared — listening.' : 'History cleared.');
 });
 
